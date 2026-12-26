@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "config": {
+    "project_name": "squadsmith",
+    "project_description": "A Claude Code skill and plugin that sets up a team of subagents in any project. A script generates and checks every file; the model only holds the conversation.",
+    "language": "Python 3.10+ (standard library only), Markdown",
+    "source_paths": [
+      "skills/squadsmith"
+    ],
+    "test_paths": [
+      "tests"
+    ],
+    "test_command": "python -m unittest discover -s tests",
+    "rules": [
+      "Write everything in the repository in English.",
+      "No dependencies. The script must run on Windows, macOS and Linux.",
+      "Never overwrite or delete a file of the person without an explicit yes. Every new kind of write needs a test for that.",
+      "A change in behavior needs a test, and an update of `README.md`, `SKILL.md` and `references/config.md` if they describe it.",
+      "Unit tests cannot show whether agents follow a prompt. After changing a template or `SKILL.md`, try it in a real Claude Code session in a scratch project outside this repository.",
+      "Keep `SKILL.md` short. Ask the person four questions at most.",
+      "Do not edit the files in `.claude/agents` or the Squadsmith section of `CLAUDE.md` by hand. Change the templates and run the script again."
+    ],
+    "reply_language": "English",
+    "orchestrator": false,
+    "parallel": false,
+    "team_rules": true,
+    "project_notes": true,
+    "agents": [
+      "implementer",
+      "reviewer"
+    ],
+    "custom_agents": [],
+    "models": {}
+  },
+  "files": {
+    ".claude/agents/implementer.md": "6c033fb14a27f3e277b72f1ed9c4b8c116f098623d5c10776c2063c911a244cd",
+    ".claude/agents/reviewer.md": "e7c1869a8f0607b5b1266eb81339c9026d764d98b10bd837b5a9039aae0f1926"
+  },
+  "team_section": "ebd1d44e1b77dc1fd0748a4ee43c2db6d735e4cdad5a0b268a4a27d6232e36ec"
+}

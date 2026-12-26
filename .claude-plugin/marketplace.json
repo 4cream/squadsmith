@@ -1,0 +1,12 @@
+{
+  "name": "squadsmith",
+  "description": "Squadsmith: agent teams for Claude Code.",
+  "owner": { "name": "4cream" },
+  "plugins": [
+    {
+      "name": "squadsmith",
+      "source": "./",
+      "description": "Set up a least-privilege team of Claude Code subagents for any project."
+    }
+  ]
+}

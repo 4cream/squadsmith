@@ -1,0 +1,10 @@
+{
+  "name": "squadsmith",
+  "version": "1.0.0",
+  "description": "Set up a least-privilege team of Claude Code subagents for any project.",
+  "author": { "name": "4cream", "url": "https://github.com/4cream" },
+  "homepage": "https://github.com/4cream/squadsmith",
+  "repository": "https://github.com/4cream/squadsmith",
+  "license": "MIT",
+  "keywords": ["subagents", "multi-agent", "orchestration", "worktrees", "scaffolding"]
+}
