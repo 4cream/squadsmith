@@ -53,6 +53,14 @@ class ConfigTest(unittest.TestCase):
         self.rejected("cannot edit", agents=["tester", "reviewer"], orchestrator=True)
         self.rejected("valid model", models={"tester": "haiku\ntools: Bash"})
 
+    def test_documentation_folder(self):
+        self.assertEqual(squadsmith.normalize_config(config(documentation=True))["docs_paths"],
+                         ["docs", "README.md"])
+        self.rejected("needs documentation", docs_paths=["doc"])
+        for path in ("README.md", "*.md"):
+            self.rejected("must start with", documentation=True, docs_paths=[path, "docs"])
+        self.rejected("edits everywhere", documentation=True, docs_paths=["docs", "*.*"])
+
     def test_bad_custom_agents_are_rejected(self):
         self.rejected("lowercase", custom_agents=self.custom(name="../evil"))
         self.rejected("reserved", custom_agents=self.custom(name="tester"))

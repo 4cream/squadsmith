@@ -21,12 +21,12 @@ An agent does not see this conversation. Give it the goal, the context it needs,
 {{#separator}}
 
 {{/separator}}
-{{#project_notes}}
-## Project notes
+{{#documentation}}
+## Documentation
 
-`{{notes_path}}` holds the current state and the decisions behind the project. It is what a new session has instead of the old conversation.
+`{{docs_index}}` is the index of the documentation and the current state of the project. It is what a new session has instead of the old conversation.
 
-- Read it before you plan a change or continue earlier work.
-- When a piece of work is finished or a decision is made, the main conversation has it updated, in a few lines. The other agents only read it, unless that update is their assignment.
-{{/project_notes}}
+- Read it before you plan a change or continue earlier work. Then open only the documents that matter for the task.
+- Only the documenter agent writes documentation, and only the main conversation or the orchestrator calls it. The reasons for a decision are lost if you do not pass them on.
+{{/documentation}}
 <!-- squadsmith:end -->

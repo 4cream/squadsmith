@@ -24,7 +24,11 @@
     "orchestrator": false,
     "parallel": false,
     "team_rules": true,
-    "project_notes": true,
+    "documentation": true,
+    "docs_paths": [
+      "docs",
+      "README.md"
+    ],
     "agents": [
       "implementer",
       "reviewer"
@@ -34,7 +38,9 @@
   },
   "files": {
     ".claude/agents/implementer.md": "6c033fb14a27f3e277b72f1ed9c4b8c116f098623d5c10776c2063c911a244cd",
-    ".claude/agents/reviewer.md": "e7c1869a8f0607b5b1266eb81339c9026d764d98b10bd837b5a9039aae0f1926"
+    ".claude/agents/reviewer.md": "e7c1869a8f0607b5b1266eb81339c9026d764d98b10bd837b5a9039aae0f1926",
+    ".claude/hooks/path_guard.py": "d1de6bbef479d1ffa769be5926cf5b05ae8789c64f06cf6a611f4f6d0f2a6871",
+    ".claude/agents/documenter.md": "0a887c700e5f5cd6c430b9e4cf1b488565dc7b0dd406bb6d8921a368de39e7ad"
   },
-  "team_section": "ebd1d44e1b77dc1fd0748a4ee43c2db6d735e4cdad5a0b268a4a27d6232e36ec"
+  "team_section": "1ff94a4b26178228ae8892d779234ce3cf03640e893066fc7b5cfc75955351b7"
 }

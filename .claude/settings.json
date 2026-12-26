@@ -8,5 +8,24 @@
       "Read(./.env)",
       "Read(./.env.*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/path_guard.py",
+              "documenter=docs",
+              "documenter=README.md"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

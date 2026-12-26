@@ -7,7 +7,7 @@ A Claude Code skill and plugin that sets up a team of subagents in any project. 
 - Python 3.10+ (standard library only), Markdown
 - Application code: `skills/squadsmith`
 - Tests: `tests`
-- Current state and decisions: `docs/project-notes.md`. Read it before planning a change, and keep it up to date.
+- Documentation: start at `docs/README.md`, which has the index and the current state. Read it before planning a change. One topic for each file, and one file in `docs/decisions/` for each important decision.
 
 ## Rules
 

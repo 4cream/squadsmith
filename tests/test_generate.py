@@ -38,7 +38,8 @@ class GenerateTest(ProjectTest):
              "custom_agents": [DOCS]},
             {"agents": [], "custom_agents": [DOCS]},
             {"team_rules": False},
-            {"project_notes": True, "orchestrator": True},
+            {"documentation": True, "orchestrator": True, "parallel": True},
+            {"agents": [], "documentation": True},
             {"test_paths": ["*.test.ts"], "test_command": "npm test"},
         ]
         for shape in shapes:
@@ -124,8 +125,10 @@ class GenerateTest(ProjectTest):
         self.write(TESTER, "mine\n")
         self.apply("--keep", TESTER)
         self.assertEqual(self.read(TESTER), "mine\n")
-        self.assertIn("CONFLICT", self.cli("plan", settings=config()).out)
-        self.apply("--overwrite", TESTER.replace("/", "\\"))
+        self.assertIn("KEEP      " + TESTER, self.cli("plan", settings=config()).out)
+        new = {"models": {"tester": "sonnet"}}
+        self.assertIn("CONFLICT  " + TESTER, self.cli("plan", settings=config(**new)).out)
+        self.apply("--overwrite", TESTER.replace("/", "\\"), **new)
         self.assertIn("name: tester", self.read(TESTER))
 
     def test_hand_edited_file_is_a_conflict(self):
@@ -245,7 +248,7 @@ class GenerateTest(ProjectTest):
     def test_nothing_is_written_when_one_file_cannot_be(self):
         self.write("docs", "a file, not a folder")
         before = self.snapshot()
-        result = self.cli("apply", settings=config(project_notes=True))
+        result = self.cli("apply", settings=config(documentation=True))
         self.assertIn("docs is a file", result.err)
         self.assertEqual(self.snapshot(), before)
 
@@ -361,38 +364,86 @@ class GenerateTest(ProjectTest):
         self.apply(team_rules=False)
         self.assertEqual(self.read("CLAUDE.md"), "mine\n")
 
-    def test_project_notes(self):
-        notes = "docs/project-notes.md"
+    def test_documentation(self):
+        index, agent = "docs/README.md", ".claude/agents/documenter.md"
         self.apply()
-        self.assertFalse((self.root / notes).exists())
-        self.apply(project_notes=True, orchestrator=True)
-        self.assertIn("## Project notes", self.read("CLAUDE.md"))
-        lead = self.read(".claude/agents/orchestrator.md")
-        self.assertIn(f"Have `{notes}` brought up to date", lead)
-        self.write(notes, "mine\n")
-        self.apply(project_notes=True, team_rules=False)
-        self.assertEqual(self.read(notes), "mine\n")
+        self.assertFalse((self.root / index).exists() or (self.root / agent).exists())
+        self.apply(documentation=True, orchestrator=True)
+        self.assertIn("## Documentation", self.read("CLAUDE.md"))
+        self.assertIn("documenter)", self.read(".claude/agents/orchestrator.md"))
+        self.assertIn("4. documenter, ", self.read(".claude/agents/orchestrator.md"))
+        self.assertNotIn("Bash", self.read(agent))
+        self.assertIn('"documenter=docs"', self.read(".claude/settings.json"))
+        self.write(index, "mine\n")
+        self.apply(documentation=True, team_rules=False)
+        self.assertEqual(self.read(index), "mine\n")
         self.assertNotIn("## Agent team", self.read("CLAUDE.md"))
         self.apply()
-        self.assertNotIn(notes, self.read("CLAUDE.md"))
-        self.assertTrue((self.root / notes).exists())
-        self.apply(project_notes=True)
-        (self.root / notes).unlink()
-        self.assertIn(f"{notes}: missing", self.cli("validate").out)
+        self.assertNotIn(index, self.read("CLAUDE.md"))
+        self.assertTrue((self.root / index).exists())
+        self.apply(documentation=True)
+        (self.root / index).unlink()
+        self.assertIn(f"{index}: missing", self.cli("validate").out)
 
-    def test_new_agents_md_points_to_the_notes(self):
-        self.apply(project_notes=True)
-        self.assertIn("`docs/project-notes.md`", self.read("AGENTS.md"))
+    def test_documentation_in_another_folder(self):
+        self.write("website/guides/set up.md", "# Set up\n")
+        self.apply(documentation=True, docs_paths=["website", "CHANGELOG.md"])
+        self.assertIn("- [guides/set up.md](<guides/set up.md>)", self.read("website/README.md"))
+        self.assertFalse((self.root / "docs").exists())
+        for path in (".claude/agents/documenter.md", "CLAUDE.md", "AGENTS.md"):
+            self.assertIn("`website/README.md`", self.read(path))
+            self.assertNotIn("`docs/", self.read(path))
+        self.assertIn("documenter=CHANGELOG.md", self.read(".claude/settings.json"))
+        self.assertEqual(self.cli("validate").returncode, 0)
+
+    def test_edited_section_kept_when_it_would_be_removed(self):
+        self.apply()
+        edited = self.read("CLAUDE.md").replace(END, "My rule.\n" + END)
+        self.write("CLAUDE.md", edited)
+        self.assertIn("CLAUDE.md", self.cli("apply", settings=config(team_rules=False)).err)
+        self.apply("--keep", "CLAUDE.md", team_rules=False)
+        self.apply(team_rules=False)
+        self.assertEqual(self.read("CLAUDE.md"), edited)
+
+    def test_kept_orchestrator_that_misses_an_agent_is_reported(self):
+        path = ".claude/agents/orchestrator.md"
+        self.apply(orchestrator=True)
+        self.write(path, self.read(path) + "Mine.\n")
+        self.apply("--keep", path, orchestrator=True, documentation=True)
+        self.assertIn("cannot call documenter", self.cli("validate").out)
+
+    def test_new_agents_md_points_to_the_documentation(self):
+        self.apply(documentation=True)
+        self.assertIn("`docs/README.md`", self.read("AGENTS.md"))
         self.assertIn("\n\n## Rules\n", self.read("AGENTS.md"))
+
+    def test_edited_agent_is_kept_without_asking(self):
+        path = ".claude/agents/documenter.md"
+        self.apply(documentation=True)
+        edited = self.read(path).replace("color: blue", "color: pink") + "\nMy rule.\n"
+        self.write(path, edited)
+        for _ in range(2):
+            self.assertIn("KEEP      " + path,
+                          self.cli("plan", settings=config(documentation=True)).out)
+            self.apply(documentation=True, agents=["implementer"])
+            self.assertEqual(self.read(path), edited)
+        plan = self.cli("plan", settings=config(documentation=True, reply_language="Spanish"))
+        self.assertIn("CONFLICT  " + path, plan.out)
+        (self.root / path).unlink()
+        self.apply(documentation=True)
+        self.assertIn("color: blue", self.read(path))
 
     def test_hand_edited_team_rules_are_a_conflict(self):
         self.apply()
         edited = "Intro.\n" + self.read("CLAUDE.md").replace(END, "My rule.\n" + END)
         self.write("CLAUDE.md", edited)
-        self.assertNotEqual(self.cli("apply", settings=config()).returncode, 0)
-        self.apply("--keep", "CLAUDE.md")
+        self.apply()
+        self.assertEqual(self.read("CLAUDE.md"), edited, "nothing new, so nothing to ask")
+        smaller = {"agents": ["implementer"]}
+        self.assertNotEqual(self.cli("apply", settings=config(**smaller)).returncode, 0)
+        self.apply("--keep", "CLAUDE.md", **smaller)
         self.assertEqual(self.read("CLAUDE.md"), edited)
-        self.assertIn("CONFLICT  CLAUDE.md", self.cli("plan", settings=config()).out)
+        self.assertIn("KEEP      CLAUDE.md", self.cli("plan", settings=config(**smaller)).out)
         self.apply("--overwrite", "CLAUDE.md")
         self.assertNotIn("My rule.", self.read("CLAUDE.md"))
         self.assertIn("Intro.", self.read("CLAUDE.md"))

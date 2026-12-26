@@ -48,8 +48,4 @@ If a review or test run finds a serious problem, send the findings back to the a
 
 ## Before you call it done
 
-{{#project_notes}}
-Have `{{notes_path}}` brought up to date in a few lines: the current state, and any decision with its reason. {{notes_owner}}
-
-{{/project_notes}}
 Read the important files yourself instead of trusting summaries. Then report in {{reply_language}}: what was done, which agents worked and why, the test and review results, and any decision the person should look at.

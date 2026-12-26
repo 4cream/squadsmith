@@ -31,8 +31,9 @@ TEMPLATES = SKILL / "templates"
 MANIFEST = ".claude/squadsmith.json"
 SETTINGS = ".claude/settings.json"
 GUARD = ".claude/hooks/path_guard.py"
+MAX_DOCUMENTS = 60
 INSTRUCTIONS = ("CLAUDE.md", ".claude/CLAUDE.md")
-NOTES = "docs/project-notes.md"
+DOCS_PATHS = ["docs", "README.md"]
 MANIFEST_VERSION = 1
 
 BUILT_IN = {
@@ -64,6 +65,14 @@ BUILT_IN = {
         "the results. It never pushes.",
         "summary": "merges finished worktree branches and tests each merge; it never pushes.",
     },
+    "documenter": {
+        "model": "sonnet",
+        "description": "Keeps the project documentation up to date: the index, the current state, "
+        "the decisions and the guides. Use it proactively when a feature is finished, or when a "
+        "decision, the architecture or the way to use the project changed. Always tell it the "
+        "reasons. It cannot edit code.",
+        "summary": "keeps the documentation up to date; it cannot edit anything else.",
+    },
 }
 ORCHESTRATOR = {
     "model": "opus",
@@ -83,7 +92,7 @@ ACCESS = {
 CONFIG_KEYS = {
     "project_name", "project_description", "language", "source_paths", "test_paths",
     "test_command", "rules", "reply_language", "orchestrator", "default_agent", "parallel",
-    "team_rules", "project_notes", "agents", "custom_agents", "models",
+    "team_rules", "documentation", "docs_paths", "agents", "custom_agents", "models",
 }
 CUSTOM_KEYS = {
     "name", "description", "role", "access", "write_paths", "instructions", "model",
@@ -208,8 +217,14 @@ def normalize_config(raw):
         "orchestrator": flag(raw, "orchestrator"),
         "parallel": flag(raw, "parallel"),
         "team_rules": flag(raw, "team_rules", default=True),
-        "project_notes": flag(raw, "project_notes"),
+        "documentation": flag(raw, "documentation"),
     }
+    if config["documentation"]:
+        config["docs_paths"] = path_list(raw, "docs_paths", writable=True) or list(DOCS_PATHS)
+        if re.search(r"[*?]|\.\w+$", config["docs_paths"][0]):
+            raise SquadsmithError("docs_paths must start with the documentation folder")
+    elif raw.get("docs_paths"):
+        raise SquadsmithError("docs_paths needs documentation")
     # Saved only next to the orchestrator, so adding one later still gets the default.
     if config["orchestrator"]:
         config["default_agent"] = flag(raw, "default_agent", default=True)
@@ -232,7 +247,7 @@ def normalize_config(raw):
     names = [agent["name"] for agent in config["custom_agents"]]
     if len(names) != len(set(names)):
         raise SquadsmithError("custom_agents: names must be unique")
-    if not config["agents"] and not names:
+    if not config["agents"] and not names and not config["documentation"]:
         raise SquadsmithError("choose at least one agent")
     if "tester" in config["agents"] and not config["test_paths"]:
         raise SquadsmithError("the tester needs test_paths")
@@ -279,6 +294,8 @@ def quoted(value):
 def guard_rules(config):
     """The edit limits as path guard arguments: agent=path."""
     limits = [("tester", config["test_paths"])] if "tester" in config["agents"] else []
+    if config["documentation"]:
+        limits.append(("documenter", config["docs_paths"]))
     limits += [(agent["name"], agent["write_paths"]) for agent in config["custom_agents"]]
     return [f"{name}={path}" for name, paths in limits for path in paths]
 
@@ -335,6 +352,10 @@ def team_flow(config):
     if "reviewer" in agents:
         steps.append("reviewer, with the goal and the list of changed files. Never pass on the "
                      "reasoning behind the change.")
+    if config["documentation"]:
+        steps.append("documenter, when a feature is finished, or when a decision, the "
+                     "architecture or the way to use the project changed. Tell it the reasons and "
+                     "what comes next: it cannot know them. Skip it for a small fix.")
     return "\n".join(f"{number}. {step}" for number, step in enumerate(steps, 1))
 
 
@@ -342,7 +363,24 @@ def team_names(config):
     names = list(config["agents"])
     if config["parallel"]:
         names.insert(names.index("implementer") + 1, "integrator")
+    if config["documentation"]:
+        names.append("documenter")
     return names + [agent["name"] for agent in config["custom_agents"]]
+
+
+def docs_index(config):
+    return config["docs_paths"][0] + "/README.md" if config["documentation"] else ""
+
+
+def render_docs_index(root, config):
+    """The first index, with a link to each document that is already there."""
+    folder = root / config["docs_paths"][0]
+    found = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*.md")
+                   if path.is_file() and "node_modules" not in path.parts)
+    return render("docs_index.md", {
+        "project_name": config["project_name"],
+        "documents": "\n".join(f"- [{name}](<{name}>)" for name in found[:MAX_DOCUMENTS]),
+    })
 
 
 def team_roster(config):
@@ -350,15 +388,6 @@ def team_roster(config):
              for name in team_names(config) if name in BUILT_IN]
     lines += [f"- {agent['name']}: {agent['description']}" for agent in config["custom_agents"]]
     return "\n".join(lines)
-
-
-def notes_owner(config):
-    """Tell the orchestrator, which cannot edit, who updates the project notes."""
-    if config["parallel"]:
-        return "The integrator does it, after the last merge."
-    if "implementer" in config["agents"]:
-        return "The implementer does it."
-    return "If no agent may edit that file, tell the person what to write."
 
 
 def render_files(config, rules):
@@ -372,6 +401,8 @@ def render_files(config, rules):
     }
     base["source_paths"] = joined(config["source_paths"])
     base["test_paths"] = joined(config["test_paths"])
+    base["docs_paths"] = joined(config.get("docs_paths", []))
+    base["docs"] = config.get("docs_paths", [""])[0]
     files = {}
 
     for name in team_names(config):
@@ -405,9 +436,6 @@ def render_files(config, rules):
             agent_names=", ".join(team_names(config)),
             roster=team_roster(config),
             flow=team_flow(config),
-            project_notes=config["project_notes"],
-            notes_path=NOTES,
-            notes_owner=notes_owner(config),
         ))
 
     if rules:
@@ -425,20 +453,21 @@ def render_instructions(config):
         "test_paths": ", ".join(f"`{path}`" for path in config["test_paths"]),
         "test_command": config["test_command"],
         "rules": rules,
-        "project_notes": config["project_notes"],
-        "notes_path": NOTES,
+        "documentation": config["documentation"],
+        "docs_index": docs_index(config),
+        "docs": config.get("docs_paths", [""])[0],
     })
 
 
 def render_claude_section(config):
-    """Our section of CLAUDE.md: when to use each agent, and how to use the project notes."""
-    if not config["team_rules"] and not config["project_notes"]:
+    """Our section of CLAUDE.md: when to use each agent, and how to use the documentation."""
+    if not config["team_rules"] and not config["documentation"]:
         return ""
     return render("claude_section.md", {
         "team_rules": config["team_rules"],
-        "project_notes": config["project_notes"],
-        "separator": config["team_rules"] and config["project_notes"],
-        "notes_path": NOTES,
+        "documentation": config["documentation"],
+        "separator": config["team_rules"] and config["documentation"],
+        "docs_index": docs_index(config),
         "roster": team_roster(config),
         "flow": team_flow(config),
         "checked": "tester" in config["agents"] or "reviewer" in config["agents"],
@@ -616,9 +645,12 @@ def plan_instructions(root, config, recorded, add):
     if (found or "") == section:
         add(path, "keep", note="your project instructions are never changed", section=section)
         return
+    if found and fingerprint(section) == recorded:
+        add(path, "keep", note="you edited the Squadsmith section, and there is nothing new to add")
+        return
     if target.is_symlink():
         raise SquadsmithError(f"{path} is a link. Replace it with a file that contains "
-                              "'@AGENTS.md', or set team_rules and project_notes to false")
+                              "'@AGENTS.md', or set team_rules and documentation to false")
     check_target(root, path)
     if found:
         before, after = TEAM_SECTION.split(current)
@@ -673,6 +705,8 @@ def build_plan(root, config, python):
             add(path, "unchanged", content)
         elif recorded.get(path) == fingerprint(current):
             add(path, "update", content)
+        elif path != GUARD and recorded.get(path) == fingerprint(content):
+            add(path, "keep", content, "edited by you, and nothing new to add")
         elif path in recorded:
             add(path, "conflict", content, "edited by hand since it was generated")
         else:
@@ -688,11 +722,12 @@ def build_plan(root, config, python):
 
     recorded_section = manifest.get("team_section")
     plan_instructions(root, config, recorded_section, add)
-    if config["project_notes"]:
-        if check_target(root, NOTES).exists():
-            add(NOTES, "keep", note="your notes are never changed")
+    if config["documentation"]:
+        index = docs_index(config)
+        if check_target(root, index).exists():
+            add(index, "keep", note="your documentation is never changed by this script")
         else:
-            add(NOTES, "create", (TEMPLATES / "project_notes.md").read_text(encoding="utf-8"))
+            add(index, "create", render_docs_index(root, config))
 
     merged = merge_settings(settings, config, manifest["config"] or {}, rules, python, warnings)
     action = ("create" if not settings_target.exists()
@@ -766,7 +801,8 @@ def write_file(root, relative, content):
 
 def apply_plan(root, items, manifest, overwrite, keep):
     conflicts = {item["path"] for item in items if item["action"] == "conflict"}
-    unknown = sorted((overwrite | keep) - conflicts)
+    kept = {item["path"] for item in items if item["action"] == "keep"}
+    unknown = sorted((overwrite - conflicts) | (keep - conflicts - kept))
     if unknown:
         raise SquadsmithError(f"not a conflict: {', '.join(unknown)}")
     if overwrite & keep:
@@ -793,10 +829,11 @@ def apply_plan(root, items, manifest, overwrite, keep):
         if path in changing:
             write_file(root, path, item["content"])
             written.append(path)
-        if path.startswith(generated) and action != "stale" and path not in keep:
+        # Also for a kept file: the person has seen this version, so it is not asked again.
+        if path.startswith(generated) and action != "stale":
             manifest["files"][path] = fingerprint(item["content"])
-        if item["section"] is not None and path not in keep:
-            manifest["team_section"] = fingerprint(item["section"]) if item["section"] else None
+        if item["section"] is not None:
+            manifest["team_section"] = fingerprint(item["section"])
     write_file(root, MANIFEST, dump_json(manifest))
     return written
 
@@ -881,12 +918,15 @@ def validate_project(root):
         if not target.is_file():
             problems.append(f"{path}: missing")
             continue
-        if path not in manifest["files"]:
-            notes.append(f"{path}: written by the person and kept, so it was not checked")
-            continue
         content = read_text(target)
-        if fingerprint(content) != manifest["files"][path]:
-            notes.append(f"{path}: edited by the person, so it was not checked")
+        if name == "orchestrator":
+            listed = re.search(r"^tools:.*?\bAgent\(([^)]*)\)", content, re.M)
+            names = {n.strip() for n in listed.group(1).split(",")} if listed else set()
+            missing = sorted(set(team_names(config)) - names)
+            if missing:
+                problems.append(f"{path}: cannot call {', '.join(missing)}")
+        if fingerprint(content) != manifest["files"].get(path):
+            notes.append(f"{path}: written or edited by the person, so it was not checked")
             continue
         fields = frontmatter(content)
         if not fields:
@@ -899,16 +939,10 @@ def validate_project(root):
             problems.append(f"{path}: the name should be '{name}'")
         if PLACEHOLDER.search(content):
             problems.append(f"{path}: has an unfilled placeholder")
-        if name == "orchestrator":
-            listed = re.search(r"Agent\(([^)]*)\)", fields.get("tools", ""))
-            names = {n.strip() for n in listed.group(1).split(",")} if listed else set()
-            missing = sorted(set(team_names(config)) - names)
-            if missing:
-                problems.append(f"{path}: cannot call {', '.join(missing)}")
 
-    if config["project_notes"] and not (root / NOTES).is_file():
-        problems.append(f"{NOTES}: missing")
-    if config["team_rules"] or config["project_notes"]:
+    if config["documentation"] and not (root / docs_index(config)).is_file():
+        problems.append(f"{docs_index(config)}: missing")
+    if config["team_rules"] or config["documentation"]:
         path = instructions_file(root)
         content = read_text(root / path) if (root / path).is_file() else ""
         if not find_team_section(path, content):

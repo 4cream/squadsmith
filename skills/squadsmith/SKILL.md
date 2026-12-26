@@ -1,6 +1,6 @@
 ---
 name: squadsmith
-description: Sets up a team of Claude Code subagents in the current project (implementer, tester, reviewer, optional orchestrator, parallel worktrees and custom roles) with least-privilege tools and enforced edit limits. Use when the person wants to create, extend or check an agent team for a project. Not for running a task with agents that already exist.
+description: Sets up a team of Claude Code subagents in the current project (implementer, tester, reviewer, documenter, optional orchestrator, parallel worktrees and custom roles) with least-privilege tools and enforced edit limits. Use when the person wants to create, extend or check an agent team for a project. Not for running a task with agents that already exist.
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/squadsmith.py" detect *)
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/squadsmith.py" config-help)
@@ -42,7 +42,7 @@ Recommend one team first, with the reason in one sentence, and then ask. Use Ask
 - **Agents:** implementer, tester, reviewer, or a custom role.
 - **Orchestrator:** a lead that plans and delegates, and cannot edit code. When chosen, every session in the project starts as the orchestrator, so even a small edit goes through another agent.
 - **Parallel work:** several implementers at once in separate git worktrees, plus an integrator that merges their branches.
-- **Project notes (yes or no):** "Keep a short file with the state of the project and its decisions? A new session can then continue without the old conversation, which also saves tokens." Recommend yes, except for something throwaway. If the project already documents this somewhere, do not ask and leave it off.
+- **Documentation (yes or no):** "Add a documenter agent that keeps the state of the project, its decisions and its guides in `docs/`? A new session can then continue without the old conversation, which also saves tokens." Recommend yes, except for something throwaway. If the project already has documentation, add that the agent follows the way it is organized, and set `docs_paths` if it is not in `docs/`.
 
 | Project | Recommend |
 |---|---|
@@ -75,7 +75,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/squadsmith.py" plan --root . --config '{"pr
 
 Show the person the team, the files, the settings changes and every warning. For each CONFLICT, read the existing file, explain the difference, and ask whether to overwrite or keep it.
 
-If CLAUDE.md already exists, show the section that would be added to it and say that the rest stays the same. If they do not want it, set `team_rules` and `project_notes` to false and preview again.
+If CLAUDE.md already exists, show the section that would be added to it and say that the rest stays the same. If they do not want it, set `team_rules` and `documentation` to false and preview again.
 
 Then ask for approval. Do not go on without a clear yes.
 
@@ -100,7 +100,8 @@ Finish with a short summary:
 - One first task that suits this project.
 - If this is a new folder, open `claude` in it once and accept the trust dialog. Until then the pre-approved test command is ignored.
 - Edit limits apply to the edit tools, not to shell commands.
-- With project notes in an existing project: offer to fill in `docs/project-notes.md` now, from the code and what the person tells you. Mark guesses as guesses.
+- Each agent is a text file in `.claude/agents/`. They can change its instructions, model or color there, and Squadsmith keeps their version. To get the original back, delete the file and run this skill again.
+- With a documenter in a project that already has code: offer to have it write the first documents now. Ask the person for the reasons that the code does not show.
 - With parallel work: commit first, because worktrees start from the last commit.
 - If the project already had AGENTS.md or CLAUDE.md, only the Squadsmith section was added to CLAUDE.md. Mention the test command if it is missing there.
 

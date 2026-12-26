@@ -13,9 +13,9 @@
 {{#test_paths}}
 - Tests: {{test_paths}}
 {{/test_paths}}
-{{#project_notes}}
-- Current state and decisions: `{{notes_path}}`. Read it before planning a change, and keep it up to date.
-{{/project_notes}}
+{{#documentation}}
+- Documentation: start at `{{docs_index}}`, which has the index and the current state. Read it before planning a change. One topic for each file, and one file in `{{docs}}/decisions/` for each important decision.
+{{/documentation}}
 
 ## Rules
 

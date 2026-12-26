@@ -16,7 +16,8 @@ A JSON object. Unknown keys are rejected.
 | `orchestrator` | true/false | Adds the lead agent |
 | `default_agent` | true/false | Every session in the project starts as the orchestrator. Default: `true` with an orchestrator |
 | `team_rules` | true/false | Adds a section to CLAUDE.md that tells the main conversation when to use each agent. Default: `true` |
-| `project_notes` | true/false | Creates `docs/project-notes.md`, for the current state and the decisions, and tells Claude to read it and keep it up to date. An existing file is never changed. Default: `false` |
+| `documentation` | true/false | Adds the documenter, and an index of the documentation if it is missing. Default: `false` |
+| `docs_paths` | list | What the documenter may edit. The first one is the documentation folder, which holds the index. Default: `["docs", "README.md"]` |
 | `parallel` | true/false | Isolates implementers in worktrees and adds the integrator |
 | `custom_agents` | list | See below |
 | `models` | object | Overrides by agent, for example `{"tester": "sonnet"}` |
