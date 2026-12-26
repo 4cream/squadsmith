@@ -4,14 +4,15 @@ What the code cannot tell you: where squadsmith stands, and why it is the way it
 
 ## Current state
 
-- Working: v1.0.0, committed locally and not published yet. Unit tests have only run on Windows with Python 3.14.
-- In progress: first release on GitHub.
+As of 2026-12-26:
+
+- Working: v1.0.0 is [published on GitHub](https://github.com/4cream/squadsmith) (public, MIT). Both install methods in the main README were tested against it.
+- CI: unit tests pass on Linux and Windows with Python 3.10 and 3.14, and on macOS with 3.14. No result yet for macOS with 3.10, which is waiting in GitHub's queue.
+- In progress: nothing.
 - Next:
-  1. Create the GitHub repository and push.
-  2. See CI pass on macOS and Linux.
-  3. Test a real install from GitHub.
-  4. Record a demo.
-  5. Add a plugin icon.
+  1. Confirm the macOS job with Python 3.10.
+  2. Record a short demo for the main README.
+  3. Add a plugin icon, needed only to submit to Anthropic's plugin directory.
 
 ## Documents
 
@@ -35,3 +36,4 @@ What the code cannot tell you: where squadsmith stands, and why it is the way it
 - [0010: `validate` never runs unrecognized code](decisions/0010-validate-never-runs-unrecognized-code.md)
 - [0011: A documenter agent writes the documentation](decisions/0011-documenter-agent-writes-documentation.md)
 - [0012: Hand-edited files are kept](decisions/0012-hand-edited-files-are-kept.md)
+- [0013: The skill does not ask which language to use](decisions/0013-the-skill-does-not-ask-about-language.md)
