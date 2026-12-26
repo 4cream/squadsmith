@@ -17,7 +17,7 @@ argument-hint: "[what you want, e.g. 'small team' or 'add a security agent']"
 
 Set up the smallest agent team that fits the project. A script does the detection, writing and checking; your job is the conversation.
 
-Speak the person's language. Write everything in the config in English unless they ask otherwise.
+Speak the language the person writes in. If they only typed the command, use the language Claude is set to, or else English. Do not ask about it: set `reply_language` to that language, write the rest of the config in English, and say in the preview that they can change either.
 
 The person's request, if any: $ARGUMENTS
 
